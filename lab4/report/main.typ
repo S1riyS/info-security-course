@@ -1,4 +1,4 @@
-#set document(title: "ЛР4")
+#set document(title: "ЛР4 Монтирование томов и ссылки NTFS")
 #set page(paper: "a4", margin: (top: 2cm, bottom: 2cm, left: 2cm, right: 2cm))
 
 #set text(lang: "ru", font: ("Liberation Serif", "Times New Roman"), size: 14pt)
@@ -7,14 +7,6 @@
 #show heading: set par(first-line-indent: 0pt)
 
 #show raw: set text(font: ("Liberation Mono", "Consolas"), size: 11pt)
-#let source(path, lang) = block(
-  fill: luma(240),
-  stroke: 0.5pt + luma(180),
-  inset: 10pt,
-  radius: 4pt,
-  below: 1.5em,
-  raw(read(path), lang: lang, block: true),
-)
 
 // Титульный лист
 
@@ -32,7 +24,8 @@
   #v(3.5cm)
 
   #text(size: 16pt, weight: "bold")[
-    Лабораторная работа №4
+    Лабораторная работа №4\
+    «Монтирование томов и ссылки NTFS»
   ]
 
   #v(0.6cm)
@@ -46,7 +39,7 @@
       columns: 10cm,
       row-gutter: 0.5em,
       align: (right, left),
-      [*Студент:*],
+      [*Студенты:*],
       [Анкудинов Кирилл Константинович],
       [Кортыш Константин Олегович],
       [Соколов Артём Олегович],
@@ -72,4 +65,169 @@
 
 = Ход работы
 
+== Справка mountvol
+
+```bash
+mountvol
+```
+
+#figure(
+  image("images/1_mountvol.png", width: 100%),
+  caption: [Справка `mountvol` и текущие точки подключения],
+)
+
+Том задаётся именем `\\?\Volume{GUID}\`. Буква и папка только ссылаются на это имя.
+
+- `path` -- каталог NTFS, в котором создаётся точка подключения.
+- `VolumeName` -- имя тома `\\?\Volume{GUID}\`.
+- `/L` -- показать имя тома, подключённого к пути.
+- `/D` -- снять точку подключения.
+
+== Подопытный том
+
+Подопытный том -- виртуальный диск с буквой `E:`, точка подключения -- `D:\TEMP_E`. Права меняет администратор, доступ проверяет учётная запись `stud`.
+
+```bash
+diskpart
+create vdisk file="D:\lab4\vol.vhdx" maximum=64 type=expandable
+select vdisk file="D:\lab4\vol.vhdx"
+attach vdisk
+create partition primary
+format fs=ntfs quick label=LAB4
+assign letter=E
+exit
+fsutil fsinfo volumeinfo E:
+fsutil fsinfo drives
+```
+
+#figure(
+  image("images/2_diskpart.png", width: 100%),
+  caption: [Создание виртуального диска и буква `E:`],
+)
+
+#figure(
+  image("images/3_volume.png", width: 100%),
+  caption: [Параметры тома `E:` и список букв],
+)
+
+Файл `D:\lab4\vol.vhdx` -- динамический VHD до 64 МБ, NTFS, метка `LAB4`, серийный номер `0xfe184d8f`. Для дальнейших проверок у тома есть три нужных свойства:
+
+- списки доступа;
+- точки повторной обработки;
+- жёсткие ссылки.
+
+== Точка подключения
+
+```bash
+echo readme> E:\readme.txt
+mkdir D:\TEMP_E
+mountvol E: /L
+mountvol D:\TEMP_E \\?\Volume{49515b4f-0000-0000-0000-010000000000}\
+dir E:\
+dir D:\TEMP_E
+dir /AL D:\
+```
+
+#figure(
+  image("images/4_mountpoint.png", width: 100%),
+  caption: [Точка `D:\TEMP_E` на томе `E:`],
+)
+
+- `mountvol E: /L` вернул `\\?\Volume{49515b4f-0000-0000-0000-010000000000}\`.
+- `dir E:\` и `dir D:\TEMP_E` показывают один и тот же `readme.txt`.
+- `dir /AL D:\` помечает каталог как `<JUNCTION>` с тем же именем тома.
+
+== Права на папку и на диск
+
+У папки `D:\TEMP_E` и у диска `E:` разные списки для `stud`. Наследование отключено. Группы Users, Everyone и Authenticated Users сняты, администраторы и система оставлены с полным доступом.
+
+Буквы наборов:
+
+- `R` -- чтение данных, атрибутов и разрешений;
+- `W` -- создание файлов и папок, запись атрибутов;
+- `X` -- обход папки;
+- `P` -- смена разрешений;
+- `O` -- смена владельца.
+
+Delete и Delete subfolders and files не входят ни в один набор. У папки область действия -- This folder only, у диска -- This folder, subfolders and files.
+
+=== Папка RX, диск RWPO
+
+#figure(
+  image("images/5_folder_rx.png", width: 88%),
+  caption: [RX для `stud` на `D:\TEMP_E`],
+)
+
+#figure(
+  image("images/6_folder_acl.png", width: 88%),
+  caption: [Список доступа `D:\TEMP_E`],
+)
+
+#figure(
+  image("images/7_disk_rwpo.png", width: 88%),
+  caption: [RWPO для `stud` на `E:`],
+)
+
+#figure(
+  image("images/8_disk_acl.png", width: 88%),
+  caption: [Список доступа `E:`],
+)
+
+```bash
+dir E:\
+dir D:\TEMP_E
+type E:\readme.txt
+type D:\TEMP_E\readme.txt
+echo from_disk> E:\from_disk.txt
+echo from_folder> D:\TEMP_E\from_folder.txt
+```
+
+#figure(
+  image("images/9_stud_rwpo.png", width: 100%),
+  caption: [Проверка от `stud`: папка RX, диск RWPO],
+)
+
+`dir`, `type` и `echo` проходят по обоим путям.
+
+=== Папка RWPO, диск RX
+
+#figure(
+  image("images/10_folder_rwpo.png", width: 88%),
+  caption: [RWPO для `stud` на `D:\TEMP_E`],
+)
+
+#figure(
+  image("images/11_disk_rx.png", width: 88%),
+  caption: [RX для `stud` на `E:`],
+)
+
+Перед повтором тех же шести команд удалены `from_disk.txt` и `from_folder.txt`.
+
+#figure(
+  image("images/12_stud_rx.png", width: 100%),
+  caption: [Проверка от `stud`: папка RWPO, диск RX],
+)
+
+#figure(
+  {
+    set text(size: 12pt)
+    table(
+      columns: (1.5fr, 1.2fr, 1fr, 1fr, 1.6fr),
+      align: (left, left, left, left, left),
+      table.header([*Комбинация*], [*Путь*], [*dir*], [*type*], [*echo*]),
+      [Папка RX, диск RWPO], [`E:\`], [есть список], [`readme`], [файл создан],
+      [Папка RX, диск RWPO], [`D:\TEMP_E`], [тот же список], [`readme`], [файл создан],
+      [Папка RWPO, диск RX], [`E:\`], [есть список], [`readme`], [`Access is denied.`],
+      [Папка RWPO, диск RX], [`D:\TEMP_E`], [тот же список], [`readme`], [`Access is denied.`],
+    )
+  },
+  caption: [Доступ `stud` по букве и по точке подключения],
+)
+
+Оба пути ведут в один том, поэтому результаты совпадают. Создание файла проверяется по корню `E:`, а не по папке `D:\TEMP_E`: при RWPO на диске запись есть, при RX на диске оба `echo` получают отказ.
+
 = Выводы
+
++ У тома есть постоянное имя `\\?\Volume{GUID}\`. Буква `E:` и папка `D:\TEMP_E` только указывают на него, поэтому `dir` по обоим путям показывает один и тот же `readme.txt`. В `dir /AL` папка помечена как `<JUNCTION>`: это точка подключения, а не отдельный диск.
++ Том `E:` создан в NTFS (серийный номер `0xfe184d8f`). На нём можно ставить разные права, подключать том к папке и создавать жёсткие ссылки. Эти три возможности нужны для обеих частей работы.
++ Новый файл создаётся по правам диска `E:`, а не по правам папки `D:\TEMP_E`. Пока на диске был набор RWPO, запись проходила и через букву, и через папку. Когда на диске оставили только RX, оба `echo` вернули `Access is denied.`, хотя на папке запись была разрешена.
