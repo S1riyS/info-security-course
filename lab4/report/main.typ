@@ -254,6 +254,38 @@ net user
 
 Том снова NTFS с меткой `LAB4`; серийный номер `0xa06f5134` отличается от первой части -- диск пересоздан.
 
+== Ссылки
+
+Те же проверки разграничения доступа, но для ссылок на файловые объекты. Ссылки создаёт администратор в `cmd`: `mklink /H` -- жёсткую, `mklink` -- символическую на файл, `mklink /D` -- символическую на каталог.
+
+=== Создание ссылок
+
+```bash
+mkdir E:\links
+echo target> E:\links\file.txt
+mkdir E:\links\dir
+echo inside> E:\links\dir\inside.txt
+mklink /H E:\links\file_hard.txt E:\links\file.txt
+mklink E:\links\file_sym.txt E:\links\file.txt
+mklink /D E:\links\dir_sym E:\links\dir
+dir E:\links
+```
+
+#figure(
+  image("images/15_links.png", width: 100%),
+  caption: [Создание ссылок и список `E:\links`],
+)
+
+`dir` помечает `file_sym.txt` как `<SYMLINK>`, а `dir_sym` как `<SYMLINKD>`, у обеих в скобках стоит цель. `file_hard.txt` лежит в списке как обычный файл того же размера, что `file.txt`, -- 8 байт: жёсткая ссылка от обычного имени не отличается.
+
+Каталог жёсткой ссылкой не создаётся:
+
+```bash
+mklink /H E:\links\dir_hard E:\links\dir
+```
+
+`mklink /H` на каталог отвечает «Отказано в доступе»: жёсткие ссылки существуют только для файлов.
+
 = Выводы
 
 + У тома есть постоянное имя `\\?\Volume{GUID}\`. Буква `E:` и папка `D:\TEMP_E` только указывают на него, поэтому `dir` по обоим путям показывает один и тот же `readme.txt`. В `dir /AL` папка помечена как `<JUNCTION>`: это точка подключения, а не отдельный диск.
