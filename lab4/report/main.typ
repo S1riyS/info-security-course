@@ -389,6 +389,45 @@ type E:\links\dir_sym\inside.txt
   caption: [Доступ `stud` по прямым именам и через ссылки],
 )
 
+== Запуск исполняемых файлов
+
+Дополнительный эксперимент: как набор прав влияет на запуск программы. Подопытный файл -- копия `whoami.exe`: она печатает имя пользователя, и по выводу видно, что запуск удался. Проверяются те же три имени: прямое, жёсткая ссылка и символическая.
+
+```bash
+copy %SystemRoot%\System32\whoami.exe E:\links\app.exe
+mklink /H E:\links\app_hard.exe E:\links\app.exe
+mklink E:\links\app_sym.exe E:\links\app.exe
+```
+
+=== Цель RX, ссылка RWPO
+
+У цели `app.exe` -- `stud` набор RX. У символической ссылки `app_sym.exe` -- собственный набор `stud` RWPO, без Traverse folder / execute file.
+
+#figure(
+  image("images/25_app_rx.png", width: 88%),
+  caption: [RX для `stud` на `app.exe`],
+)
+
+#figure(
+  image("images/26_app_sym_rwpo.png", width: 88%),
+  caption: [RWPO для `stud` на ссылке `app_sym.exe`],
+)
+
+Запуск от `stud`:
+
+```bash
+E:\links\app.exe
+E:\links\app_hard.exe
+E:\links\app_sym.exe
+```
+
+#figure(
+  image("images/27_stud_exec_a.png", width: 100%),
+  caption: [Программа запускается по всем трём именам],
+)
+
+Все три запуска печатают `jarvis-one-6\stud`. У ссылки право X не выдано, но запуск через неё прошёл: при открытии по имени ссылки Windows переходит к цели, и право на исполнение проверяется по цели -- у цели X есть.
+
 = Выводы
 
 + У тома есть постоянное имя `\\?\Volume{GUID}\`. Буква `E:` и папка `D:\TEMP_E` только указывают на него, поэтому `dir` по обоим путям показывает один и тот же `readme.txt`. В `dir /AL` папка помечена как `<JUNCTION>`: это точка подключения, а не отдельный диск.
