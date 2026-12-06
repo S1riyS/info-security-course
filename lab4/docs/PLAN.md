@@ -242,7 +242,7 @@ icacls E:\links\file_sym.txt /L /grant stud:(RD,RA,REA,RC,WD,AD,WA,WEA,WDAC,WO)
 icacls E:\links\file_sym.txt /L
 ```
 
-📸 `19_sym_target_rx.png` — доп. разрешения цели (RX), пока окно открыто. *Кадр не снимался: RX цели без изменений с блока 2, в отчёте используется `16_file_rx.png`.*
+📸 `19_sym_target_rx.png` — доп. разрешения цели (RX), пока окно открыто.
 📸 `20_sym_link_rwpo.png` — доп. разрешения ссылки (RWPO): окно галочек или, в fallback-варианте, окно cmd с командой `icacls /L /grant` и её выводом. Галочки/маски должны различаться.
 
 Окно STUD:

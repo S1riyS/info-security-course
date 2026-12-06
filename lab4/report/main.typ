@@ -320,6 +320,11 @@ echo hard> E:\links\file_hard.txt
 Здесь у двух имён разные списки. У цели `file.txt` остаётся RX из раздела «Жёсткая ссылка», а ссылке `file_sym.txt` ставится собственный набор `stud` -- RWPO.
 
 #figure(
+  image("images/19_sym_target_rx.png", width: 88%),
+  caption: [RX для `stud` на цели `file.txt`],
+)
+
+#figure(
   image("images/20_sym_link_rwpo.png", width: 88%),
   caption: [RWPO для `stud` на ссылке `file_sym.txt`],
 )
